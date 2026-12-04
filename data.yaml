@@ -178,6 +178,10 @@
 
 - name: "Lsong’s Games"
   links:
+    - title: "PVZ · Lawn Defense"
+      description: "3D 草坪塔防，种植物抵挡一波波僵尸"
+      url: "https://lsong.org/pvz/"
+      icon: "🌻"
     - title: "汉兜 · Handle"
       description: "汉字 Wordle，每天猜一个成语"
       url: "https://lsong.org/handle/"
