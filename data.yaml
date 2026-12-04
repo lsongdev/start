@@ -160,6 +160,16 @@
     - title: "Image Lab"
       url: https://lsong.org/image-lab
       icon: "🎨"
+    - title: Mouse
+      category: Hardware
+      description: Configure your MCHOSE A7 Ultra in the browser.
+      url: "https://lsong.org/mouse/"
+      icon: "🖱️"
+    - title: Keyboard
+      category: Hardware
+      description: Configure TU40M keymaps, lighting, and macros in the browser.
+      url: "https://lsong.org/keyboard/"
+      icon: "⌨️"
 
 - name: "Lsong’s Games"
   links:
