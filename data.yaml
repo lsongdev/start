@@ -170,6 +170,11 @@
       description: Configure TU40M keymaps, lighting, and macros in the browser.
       url: "https://lsong.org/keyboard/"
       icon: "⌨️"
+    - title: PyBlocks
+      category: Education
+      description: Build with blocks and run real MicroPython on your board.
+      url: "https://blocks.lsong.org/"
+      icon: "🧩"
 
 - name: "Lsong’s Games"
   links:
