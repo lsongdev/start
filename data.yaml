@@ -178,6 +178,10 @@
 
 - name: "Lsong’s Games"
   links:
+    - title: "中国象棋 · Xiangqi"
+      description: "支持双人同屏和人机对弈"
+      url: "https://lsong.org/chess/"
+      icon: "https://lsong.org/chess/icon.svg"
     - title: "Match3"
       description: "交换相邻宝石，连成三个消除，挑战不同关卡"
       url: "https://lsong.org/match3/"
