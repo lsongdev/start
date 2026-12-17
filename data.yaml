@@ -178,7 +178,7 @@
 
 - name: "Lsong’s Games"
   links:
-    - title: "爆走仓鼠 · Hamster Run"
+    - title: "暴走仓鼠 · Hamster Run"
       description: "3D 高速跑酷，左右拖动仓鼠躲避车流，挑战最远距离"
       url: "https://lsong.org/hamster-run/"
       icon: "https://lsong.org/hamster-run/icon.svg"
