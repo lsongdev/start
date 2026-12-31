@@ -614,9 +614,8 @@ img.link-icon {
   width: 132px;
   height: 100%;
   min-height: 132px;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  object-fit: cover;
+  object-position: center;
 }
 
 .search-page .top-stories > li > article > div {
