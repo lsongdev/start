@@ -171,6 +171,16 @@
       description: Configure TU40M keymaps, lighting, and macros in the browser.
       url: "https://lsong.org/keyboard/"
       icon: "⌨️"
+    - title: AmiiboLink
+      category: Hardware
+      description: Inspect AmiiboLink Bluetooth device capabilities in your browser.
+      url: "https://lsong.org/amiibolink/"
+      icon: "🏷️"
+    - title: Why Lab
+      category: Education
+      description: Explore everyday science through interactive experiments.
+      url: "https://lsong.org/ylab/#/"
+      icon: "https://lsong.org/ylab/assets/icon.svg"
     - title: PyBlocks
       category: Education
       description: Build with blocks and run real MicroPython on your board.
