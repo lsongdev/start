@@ -1,28 +1,16 @@
 import { ready } from 'https://lsong.org/scripts/dom/index.js';
-import { query, encode } from 'https://lsong.org/scripts/navigation/query.js';
 import { parse as parseMarkdown } from 'https://lsong.org/scripts/text/markdown.js';
-import { h, render, useState, useEffect } from 'https://lsong.org/scripts/react/index.js';
-import { OpenAI } from 'https://lsong.org/chatgpt-demo/openai.js?v5';
+import { h, render, useState, useEffect, useRef } from 'https://lsong.org/scripts/react/index.js';
+import { OpenAI } from 'https://lsong.org/chatgpt-demo/openai.js?v6';
 
-const {
-  lang,
-  model = 'free',
-} = query;
+const query = new URLSearchParams(location.search);
+const lang = query.get('lang');
+const model = query.get('model') || 'free';
 
 const openai = new OpenAI({
   api: "https://models.lsong.org/v1",
   apiKey: "sk-lsong_startpage",
 });
-
-// const response = await openai.createChatCompletion({
-//   model,
-//   messages: [{ role: 'user', content: 'Hello!' }],
-//   stream: true,
-// });
-// for await (const part of response) {
-//   const content = part.choices[0]?.delta?.content || '';
-//   console.log(content);
-// }
 
 const searchEngines = [
   { name: 'Google', host: 'google.com', url: q => `https://www.google.com/search?q=${encodeURIComponent(q)}` },
@@ -32,70 +20,29 @@ const searchEngines = [
   { name: 'Yahoo', host: 'yahoo.com', url: q => `https://search.yahoo.com/search?p=${encodeURIComponent(q)}` },
 ];
 
-const mockSearch = q => ({
+const fallbackSearch = q => ({
   search_parameters: { q },
+  fallback: true,
   organic_results: searchEngines.map((engine, index) => ({
     position: index + 1,
     title: `Search ${q} on ${engine.name}`,
     link: engine.url(q),
     displayed_link: engine.host,
     source: engine.name,
-    snippet: `Search for "${q}" using ${engine.name}.`,
   })),
-  top_stories: [
-    { title: `Search ${q} on Google`, link: `https://www.google.com/search?q=${encodeURIComponent(q)}`, source: 'Google', date: 'Today' },
-    { title: `Search ${q} on Bing`, link: `https://www.bing.com/search?q=${encodeURIComponent(q)}`, source: 'Bing', date: 'This week' },
-  ],
-  related_questions: [
-    {
-      question: `What is ${q}?`,
-      snippet: `${q} is a topic with a broad set of concepts, tools, and practical applications.`,
-      title: 'Search on Google',
-      link: `https://www.google.com/search?q=${encodeURIComponent(`what is ${q}`)}`,
-      displayed_link: 'google.com',
-    },
-    {
-      question: `How to use ${q}?`,
-      snippet: `Find step-by-step guides, common patterns, and recommended ways to work with ${q}.`,
-      title: 'Search on Bing',
-      link: `https://www.bing.com/search?q=${encodeURIComponent(`how to use ${q}`)}`,
-      displayed_link: 'bing.com',
-    },
-    {
-      question: `Where to find ${q} documentation?`,
-      snippet: `Browse official docs, API references, and release notes for ${q}.`,
-      title: 'Search on DuckDuckGo',
-      link: `https://duckduckgo.com/?q=${encodeURIComponent(`${q} documentation`)}`,
-      displayed_link: 'duckduckgo.com',
-    },
-    {
-      question: `What are some ${q} examples?`,
-      snippet: `Discover real-world code samples and starter projects using ${q}.`,
-      title: 'Search on Baidu',
-      link: `https://www.baidu.com/s?wd=${encodeURIComponent(`${q} examples`)}`,
-      displayed_link: 'baidu.com',
-    },
-  ],
-  related_searches: [
-    { query: `${q} tutorial` },
-    { query: `${q} documentation` },
-    { query: `${q} github` },
-    { query: `${q} examples` },
-    { query: `${q} best practices` },
-  ],
 });
 
 const search = async q => {
-  if (!q) return;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1500);
+  const timeout = setTimeout(() => controller.abort(), 25000);
   try {
     const response = await fetch(`https://api.lsong.org/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
     if (!response.ok) throw new Error(`Search request failed (${response.status})`);
-    return await response.json();
+    const data = await response.json();
+    if (data.error || !Array.isArray(data.organic_results)) throw new Error('Search results unavailable');
+    return data;
   } catch {
-    // Keep the local page useful when the remote API is unavailable or blocked by CORS.
-    return mockSearch(q);
+    return fallbackSearch(q);
   } finally {
     clearTimeout(timeout);
   }
@@ -108,7 +55,7 @@ const Overview = ({ result }) => {
   useEffect(() => {
     let aborted = false;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 90000);
 
     const generateSummary = async () => {
       const fulltext = result.organic_results?.reduce((acc, item, index) => {
@@ -136,22 +83,18 @@ const Overview = ({ result }) => {
           role: 'system',
           content: `As a search assistant, your task is to help the user understand the search results by providing a detailed summary. Highlight the key points, relevant facts, and important information found in the search results. When citing links, please use the format <sup>[[1](#result-0)]</sup>. Additionally, offer insights and context where necessary to enhance the user's comprehension. Please use ${lang || 'same language as the query'} and markdown in your response.`
         };
-        const response = await openai.createChatCompletion({
+        const text = await openai.chat({
           model,
-          messages: [systemMessage, userMessage],
-          stream: true,
+          system: systemMessage.content,
+          messages: [userMessage],
           signal: controller.signal,
+          onDelta: (_, text) => {
+            if (!aborted) setSummary(text);
+          },
         });
-        for await (const chunk of response) {
-          if (aborted) break;
-          if (chunk.error && chunk.error.code !== 0) {
-            throw new Error(chunk.error.message);
-          }
-          const content = chunk.choices?.[0]?.delta?.content || '';
-          setSummary(prev => prev + content);
-        }
+        if (!aborted && !text.trim()) throw new Error('Empty AI overview');
       } catch (err) {
-        if (aborted || err.name === 'AbortError') return;
+        if (aborted) return;
         setError('AI overview is temporarily unavailable. The search results below are still available.');
       } finally {
         if (!aborted) setDone(true);
@@ -187,8 +130,11 @@ const SearchForm = ({ onSearch }) => {
     onSearch(q);
   };
   useEffect(() => {
-    query.q && setKeyword(query.q);
-    query.q && onSearch(query.q);
+    const initial = query.get('q');
+    if (initial) {
+      setKeyword(initial);
+      onSearch(initial);
+    }
   }, []);
   return h('section', { className: 'search-query', 'aria-labelledby': 'search-title' }, [
     h('h2', { id: 'search-title' }, 'Search'),
@@ -200,7 +146,7 @@ const SearchForm = ({ onSearch }) => {
         autofocus: true,
         className: 'input input-block',
         placeholder: 'Type keyword to search',
-        onChange: e => setKeyword(e.target.value),
+        onInput: e => setKeyword(e.target.value),
       }),
       h('button', { type: 'submit', className: 'button button-primary' }, 'Search'),
     ])
@@ -209,7 +155,9 @@ const SearchForm = ({ onSearch }) => {
 
 const ResultList = ({ result }) => {
   return h('section', { className: 'search-section results-section', 'aria-labelledby': 'results-title' }, [
-    h('h2', { id: 'results-title' }, "Results"),
+    h('h2', { id: 'results-title' }, result.fallback ? 'Search elsewhere' : 'Results'),
+    result.fallback && h('p', { role: 'status' }, 'Search is temporarily unavailable. Try one of these search engines.'),
+    !result.organic_results?.length && h('p', { role: 'status' }, 'No results found.'),
     h('ol', { className: 'search-results' }, result.organic_results?.map((item, index) =>
       h('li', { key: item.position || index, id: `result-${index}`, className: 'card' },
         h('article', { className: 'search-result' }, [
@@ -232,7 +180,7 @@ const RelatedSearches = ({ relatedSearches }) => {
     h('h2', { id: 'related-searches-title' }, 'Related Searches'),
     h('ul', { className: 'related-searches' }, relatedSearches?.map((item, index) =>
       h('li', { key: index, className: 'card' },
-        h('a', { href: `?q=${item.query}` }, item.query)
+        h('a', { href: `?q=${encodeURIComponent(item.query)}` }, item.query)
       )
     ))
   ]);
@@ -281,18 +229,24 @@ const TopStories = ({ topStories }) => {
 
 const App = () => {
   const [result, setResult] = useState({});
+  const requestId = useRef(0);
   const handleSearch = async q => {
+    q = q.trim();
+    if (!q) return;
+    const id = ++requestId.current;
     const loading = document.getElementById('loading');
     setResult({});
     loading.hidden = false;
-    history.replaceState(null, null, '?' + encode({ ...query, q }));
+    query.set('q', q);
+    history.replaceState(null, null, '?' + query.toString());
     const data = await search(q);
+    if (id !== requestId.current) return;
     setResult(data);
     loading.hidden = true;
   };
   return [
     h(SearchForm, { onSearch: handleSearch }),
-    result.organic_results && h(Overview, { result }),
+    !result.fallback && result.organic_results?.length > 0 && h(Overview, { result }),
     result.organic_results && h(ResultList, { result }),
     result.top_stories && h(TopStories, { topStories: result.top_stories }),
     result.related_questions && h(RelatedQuestions, { relatedQuestions: result.related_questions }),
